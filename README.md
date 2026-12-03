@@ -78,6 +78,10 @@ The console listens on `http://<host>:8080/`. The proxy pool persists in the `fl
 
 `FLOODD_TOKEN` is read from the container environment by the entrypoint and appended as `-token`. Empty disables auth.
 
+The entrypoint also honours `PORT` (injected by PaaS builders) and `FLOODD_LISTEN`; `FLOODD_STATE` overrides the state path. Precedence: explicit CLI args > `FLOODD_*` > `PORT` > defaults.
+
+The image deliberately has **no `VOLUME` instruction** — Railway's builder rejects it. Persistence comes from mounting a volume at `/data` (Compose does this with `floodd-data`).
+
 The image runs as root because `syn`, `ack`, and `icmp` open raw sockets; Compose grants `NET_RAW` explicitly. If you only use `udp`, `dns`, `http`, or `slowloris`, you can harden it — run as non-root, drop the capability, and either `chown` the volume or pass `-state ""`:
 
 ```yaml
@@ -168,6 +172,25 @@ docker compose up -d --build
 ```
 
 Update later with `git pull && docker compose up -d --build`.
+
+### Railway (or any Docker PaaS)
+
+The repo ships a Dockerfile that Railway builds as-is. No `railway.json` is required.
+
+1. **New Project → Deploy from GitHub repo** → pick `dd-go`.
+2. Railway detects the `Dockerfile`; leave the builder on `Dockerfile`.
+3. **Variables** — set `FLOODD_TOKEN` to a long random string. The entrypoint reads Railway's injected `PORT`, so the service listens on the routed port automatically.
+4. **Networking → Generate Domain**, then open it. Paste the token into the UI's token bar when prompted.
+5. **Volume (recommended)** — add a volume with mount path `/data`. Without it, the proxy pool and sessions are lost on every redeploy, because the container filesystem is ephemeral.
+6. **Target port** — only needed if you override `PORT`/`FLOODD_LISTEN`; otherwise Railway routes to the port the app announces.
+
+Caveats on shared PaaS hosts:
+
+- `syn`, `ack`, and `icmp` need `CAP_NET_RAW`. PaaS sandboxes may not grant it; if those methods error with `operation not permitted`, use `udp`, `dns`, `http`, `slowloris`, or a proxy-backed method.
+- Outbound throughput and packet rate are shared and often throttled. Cap PPS/threads conservatively; the console's live stats show what the host actually sustains.
+- A public Railway domain terminates TLS for you. Keep `FLOODD_TOKEN` set — the service binds `0.0.0.0` on the platform.
+
+Redeploy after a push: Railway rebuilds on every commit to the connected branch.
 
 ### Reverse proxy and TLS
 

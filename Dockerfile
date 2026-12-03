@@ -18,9 +18,9 @@ RUN chmod +x /docker-entrypoint.sh
 
 WORKDIR /data
 EXPOSE 8080
-VOLUME ["/data"]
 
+# No VOLUME instruction: Railway rejects it. Mount a volume at /data instead
+# (Docker: a named volume; Railway: a service volume with mount path /data).
 # Runs as root by design: raw methods (syn/ack/icmp) need CAP_NET_RAW.
 # The default Docker capability set already includes NET_RAW.
 ENTRYPOINT ["/docker-entrypoint.sh"]
-CMD ["-listen", "0.0.0.0:8080", "-state", "/data/floodd-state.json"]
