@@ -1,0 +1,13 @@
+# Build output
+/floodd
+/floodd-host
+/floodd-linux-amd64
+/dist/
+*.exe
+
+# Local state and secrets
+/floodd-state.json
+.env
+
+# OS noise
+.DS_Store

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>floodd — stress console</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-tab="control">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">floodd</span>
+      <span class="brand-sub">network stress console</span>
+    </div>
+    <div class="status">
+      <span id="statusDot" class="dot idle"></span>
+      <span id="statusText">idle</span>
+      <span id="uptime" class="uptime">00:00</span>
+    </div>
+  </header>
+
+  <div id="tokenBar" class="token-bar hidden">
+    <label for="tokenInput">API token</label>
+    <input id="tokenInput" type="password" placeholder="bearer token" autocomplete="off" spellcheck="false">
+    <button id="tokenSave" type="button" class="secondary">save token</button>
+    <span id="tokenHint" class="muted">required by this server</span>
+  </div>
+
+  <nav class="tabs" aria-label="panels">
+    <button id="tabControl" class="tab active" type="button">control</button>
+    <button id="tabProxy" class="tab" type="button">proxies</button>
+    <button id="tabLive" class="tab" type="button">live</button>
+  </nav>
+
+  <main class="layout">
+    <div class="pane pane-control" id="controlPane">
+    <section class="card">
+      <div class="card-head">
+        <h2>Attack</h2>
+        <span class="muted">concurrent sessions allowed</span>
+      </div>
+
+      <form id="attackForm" autocomplete="off">
+        <div class="grid two">
+          <label class="field">
+            <span>Target</span>
+            <input id="target" type="text" placeholder="example.com or 203.0.113.10" spellcheck="false">
+          </label>
+          <label class="field">
+            <span>Port</span>
+            <input id="port" type="number" min="1" max="65535" value="80">
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Method</span>
+          <select id="method">
+            <option value="udp">udp</option>
+            <option value="dns">dns</option>
+            <option value="syn">syn</option>
+            <option value="ack">ack</option>
+            <option value="icmp">icmp</option>
+            <option value="http" selected>http</option>
+            <option value="slowloris">slowloris</option>
+          </select>
+        </label>
+        <p id="methodDesc" class="method-desc"></p>
+
+        <div class="grid three">
+          <label class="field">
+            <span>Duration (s)</span>
+            <input id="duration" type="number" min="0" max="3600" placeholder="unlimited" value="30">
+          </label>
+          <label class="field">
+            <span>Threads</span>
+            <input id="threads" type="number" min="1" max="1000" value="100">
+          </label>
+          <label class="field">
+            <span>PPS cap</span>
+            <input id="pps" type="number" min="0" value="0">
+          </label>
+        </div>
+        <p class="hint">duration 0 or empty = unlimited &middot; pps cap 0 = off</p>
+
+        <label class="field">
+          <span>Payload (bytes)</span>
+          <input id="payload" type="number" min="1" max="65507" value="1024">
+        </label>
+
+        <fieldset id="httpOptions" class="options">
+          <legend>HTTP options</legend>
+          <label class="toggle">
+            <input id="use_tls" type="checkbox">
+            <span>Use TLS</span>
+          </label>
+          <div class="grid three">
+            <label class="field">
+              <span>Verb</span>
+              <select id="http_method">
+                <option value="GET" selected>GET</option>
+                <option value="POST">POST</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Path</span>
+              <input id="path" type="text" value="/" spellcheck="false">
+            </label>
+            <label class="field">
+              <span>Host header</span>
+              <input id="host_header" type="text" placeholder="default: target" spellcheck="false">
+            </label>
+          </div>
+          <label class="field">
+            <span>User-Agent</span>
+            <input id="user_agent" type="text" placeholder="default: Chrome UA" spellcheck="false">
+          </label>
+        </fieldset>
+      </form>
+
+      <div class="actions">
+        <button id="startBtn" type="button">start</button>
+        <button id="stopBtn" type="button" class="secondary" disabled>stop all</button>
+      </div>
+      <p id="formError" class="error hidden"></p>
+    </section>
+    </div>
+
+    <div class="pane pane-proxy" id="proxyPane">
+    <section class="card">
+      <div class="card-head">
+        <h2>Proxies</h2>
+        <span class="muted"><span id="proxyCount">0</span> in pool</span>
+      </div>
+      <p class="muted small">
+        One per line: <code>http://[user:pass@]host:port</code>,
+        <code>https://host:port</code>, <code>socks5://host:port</code>, or bare
+        <code>host:port</code> (http). Used by http and slowloris; raw methods ignore proxies.
+      </p>
+      <textarea id="proxyText" spellcheck="false" placeholder="http://user:pass@10.0.0.1:3128&#10;socks5://10.0.0.2:1080&#10;10.0.0.3:8080"></textarea>
+      <div class="actions">
+        <button id="proxyApply" type="button" class="secondary">apply proxies</button>
+        <span id="proxyResult" class="muted small"></span>
+      </div>
+
+      <div class="check-panel">
+        <div class="card-head check-head">
+          <h2>Check proxies</h2>
+          <span id="checkResult" class="muted small">idle</span>
+        </div>
+        <p class="muted small">Probes each line through the test target. Alive proxies are added to the box above; apply when ready.</p>
+        <textarea id="checkText" spellcheck="false" placeholder="http://user:pass@10.0.0.1:3128&#10;socks5://10.0.0.2:1080"></textarea>
+        <div class="grid two">
+          <label class="field">
+            <span>Test target (host:port)</span>
+            <input id="checkTarget" type="text" placeholder="1.1.1.1:443" spellcheck="false">
+          </label>
+          <label class="field">
+            <span>Timeout (ms)</span>
+            <input id="checkTimeout" type="number" min="500" max="30000" value="6000">
+          </label>
+        </div>
+        <div class="actions">
+          <button id="checkBtn" type="button" class="secondary">check proxies</button>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <div class="pane pane-live" id="livePane">
+    <section class="card sessions-card">
+      <div class="card-head">
+        <h2>Sessions</h2>
+        <div class="head-actions">
+          <button id="stopAllBtn" type="button" class="link">stop all</button>
+          <button id="clearStoppedBtn" type="button" class="link">clear stopped</button>
+        </div>
+      </div>
+      <div id="sessionList" class="session-list"></div>
+      <p id="sessionEmpty" class="muted small">no sessions yet — start one from control</p>
+    </section>
+
+    <section class="card stats-card">
+      <div class="card-head">
+        <h2>Live stats</h2>
+        <span id="statMethod" class="muted">—</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-label">pps</span><span id="statPps" class="stat-value">0</span></div>
+        <div class="stat"><span class="stat-label">bps</span><span id="statBps" class="stat-value">0</span></div>
+        <div class="stat"><span class="stat-label">sent</span><span id="statSent" class="stat-value">0</span></div>
+        <div class="stat"><span class="stat-label">active</span><span id="statActive" class="stat-value">0</span></div>
+        <div class="stat"><span class="stat-label">errors</span><span id="statErrors" class="stat-value">0</span></div>
+        <div class="stat"><span class="stat-label">elapsed</span><span id="statElapsed" class="stat-value">0s</span></div>
+      </div>
+      <div class="spark-wrap">
+        <canvas id="spark" height="120"></canvas>
+        <span class="spark-label">pps · last 60s</span>
+      </div>
+      <div class="actions">
+        <button id="sessionStopBtn" type="button" class="secondary hidden">stop session</button>
+      </div>
+    </section>
+
+    <div class="log-row">
+      <section class="card log-card">
+        <div class="card-head">
+          <h2>Session log</h2>
+          <span id="logSess" class="muted small"></span>
+          <button id="logClear" type="button" class="link">clear</button>
+        </div>
+        <div id="log" class="log-lines" aria-live="polite"></div>
+      </section>
+      <section class="card log-card">
+        <div class="card-head">
+          <h2>Console</h2>
+          <button id="sysClear" type="button" class="link">clear</button>
+        </div>
+        <div id="syslog" class="log-lines" aria-live="polite"></div>
+      </section>
+    </div>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

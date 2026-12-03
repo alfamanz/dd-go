@@ -1,0 +1,12 @@
+.git
+.gitignore
+*.md
+dist/
+floodd
+floodd-host
+floodd-linux-amd64
+floodd-state.json
+.env
+docker-compose.yml
+Dockerfile
+.dockerignore
